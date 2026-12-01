@@ -45,7 +45,7 @@ jobs:
       - name: Install checksum-pinned Godot
         run: node .platform/tools/install-godot.mjs 3.6.2 "$RUNNER_TEMP/fg-godot-3.6.2"
       - name: Validate release adapter
-        run: node --test .funnygames/build.test.mjs
+        run: node --test .funnygames/*.test.mjs
       - name: Build immutable release once
         run: node .funnygames/build.mjs
         env:
