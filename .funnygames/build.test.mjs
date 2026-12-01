@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, access } from "node:fs/promises";
-import { runInNewContext } from "node:vm";
 const adapterUrl = new URL("./build-lib.mjs", import.meta.url);
 const available = await access(adapterUrl).then(
   () => true,
@@ -66,43 +65,6 @@ if (available) {
     assert.doesNotMatch(html, /persistentPaths|serviceWorker|https?:/);
   });
 }
-
-test("WebGL2 uses the efficient flat-shading convention before Godot receives the context", async () => {
-  const { adaptHtml } = await import(adapterUrl);
-  for (const [type, supported] of [["webgl2", true], ["webgl2", false], ["webgl", true]]) {
-    let convention = "last";
-    let extensionRequests = 0;
-    const ext = {
-      FIRST_VERTEX_CONVENTION_WEBGL: "first",
-      provokingVertexWEBGL(value) { convention = value; },
-    };
-    const gl = { getExtension(name) {
-      assert.equal(name, "WEBGL_provoking_vertex");
-      extensionRequests++;
-      return supported ? ext : null;
-    } };
-    const options = { alpha: false };
-    const canvas = { getContext(receivedType, receivedOptions) {
-      assert.equal(this, canvas);
-      assert.equal(receivedType, type);
-      assert.equal(receivedOptions, options);
-      return gl;
-    } };
-    let initialized = false;
-    const html = adaptHtml('<html><head></head><body><canvas id="canvas"></canvas><script>const GODOT_CONFIG = {}; var engine = new Engine(GODOT_CONFIG);</script></body></html>', {basePath:"./"});
-    for (const script of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) runInNewContext(script[1], {
-      document: { getElementById(id) { assert.equal(id, "canvas"); return canvas; } },
-      Engine: class { constructor() {
-        assert.equal(canvas.getContext(type, options), gl);
-        assert.equal(convention, type === "webgl2" && supported ? "first" : "last");
-        canvas.getContext(type, options);
-        initialized = true;
-      } },
-    });
-    assert.ok(initialized);
-    assert.equal(extensionRequests, type === "webgl2" ? 1 : 0);
-  }
-});
 
 test("web title starts with a plain button and retains the title handler", async () => {
   const { prepareTitleScene } = await import(adapterUrl);

@@ -1,3 +1,5 @@
+import { installWebGLDiagnostics } from './webgl-diagnostics.mjs';
+
 export function releaseContext(env) {
   const releaseId = env.GAME_RELEASE_ID;
   const basePath = env.GAME_BASE_PATH;
@@ -55,38 +57,13 @@ html/experimental_virtual_keyboard=false
 progressive_web_app/enabled=false
 `;
 
-// Godot's canvas shader has a flat modulate_interp with the same value at
-// every vertex of a primitive. Prefer the GPU's native first-vertex convention
-// when available, avoiding WebKit/ANGLE's last-vertex emulation on Apple GPUs.
-// Scope the hook to the game's canvas; availability probes stay untouched.
-function configureWebGLCanvas(canvas) {
-  if (!canvas) return;
-  const getContext = canvas.getContext;
-  const configured = new WeakSet();
-  canvas.getContext = function (type) {
-    const gl = getContext.apply(this, arguments);
-    if (type === "webgl2" && gl && !configured.has(gl)) {
-      const ext = gl.getExtension("WEBGL_provoking_vertex");
-      if (ext) ext.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL);
-      configured.add(gl);
-    }
-    return gl;
-  };
-}
-
 export function adaptHtml(html, { basePath }) {
-  if (
-    !html.includes("<head>") ||
-    !html.includes("</body>") ||
-    !html.includes("</canvas>")
-  )
+  if (!html.includes("<head>") || !html.includes("</body>") || !html.includes("</canvas>"))
     throw new Error("Unexpected Godot HTML shell");
-  return html
-    .replace("<head>", `<head>\n<base href="${basePath}">`)
-    .replace(
-      "</canvas>",
-      `</canvas>\n<script>(${configureWebGLCanvas.toString()})(document.getElementById('canvas'));</script>`,
-    );
+  return html.replace("<head>", `<head>\n<base href="${basePath}">`).replace(
+    '</canvas>',
+    `</canvas>\n<script>(${installWebGLDiagnostics.toString()})();</script>`,
+  );
 }
 
 // The title overrides WorldButton's script with null, leaving its two inherited
