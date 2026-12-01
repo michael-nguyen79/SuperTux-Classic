@@ -13,3 +13,6 @@ Exports/Linux/
 Exports/Mac/
 Exports/HTML/
 Exports/Android/
+
+# FunnyGames immutable web build
+/dist/
