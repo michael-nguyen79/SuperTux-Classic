@@ -58,12 +58,7 @@ progressive_web_app/enabled=false
 export function adaptHtml(html, { basePath }) {
   if (!html.includes("<head>") || !html.includes("</body>"))
     throw new Error("Unexpected Godot HTML shell");
-  return html
-    .replace("<head>", `<head>\n<base href="${basePath}">`)
-    .replace(
-      "</body>",
-      '<a href="licenses.html" style="position:fixed;right:8px;bottom:4px;color:#aaa;font:11px sans-serif;z-index:10">Licenses &amp; source</a>\n</body>',
-    );
+  return html.replace("<head>", `<head>\n<base href="${basePath}">`);
 }
 
 // The title overrides WorldButton's script with null, leaving its two inherited
