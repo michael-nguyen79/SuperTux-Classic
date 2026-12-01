@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: michael-nguyen79/funny-games-infra
-          ref: b358cd2a3db082e763322ec2e21e3e0d7d4fcf61
+          ref: a9fdcb021c601e5164017a87f517ec563ce5d60d
           path: .platform
           persist-credentials: false
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -75,12 +75,12 @@ jobs:
   publish:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: michael-nguyen79/funny-games-infra/.github/workflows/publish-game.yml@b358cd2a3db082e763322ec2e21e3e0d7d4fcf61
+    uses: michael-nguyen79/funny-games-infra/.github/workflows/publish-game.yml@a9fdcb021c601e5164017a87f517ec563ce5d60d
     with:
       game-id: supertux-classic
       release-id: ${{ needs.build.outputs.release-id }}
       artifact-name: ${{ needs.build.outputs.artifact-name }}
-      tooling-ref: b358cd2a3db082e763322ec2e21e3e0d7d4fcf61
+      tooling-ref: a9fdcb021c601e5164017a87f517ec563ce5d60d
     secrets:
       AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
