@@ -18,15 +18,36 @@ export function releaseContext(env) {
 }
 
 export function prepareProject(source) {
-  let project = source;
-
-  project = project.replace(/quality\/driver\/driver_name=.*\n/g, "");
-  if (!project.includes("[rendering]"))
-    throw new Error("Missing rendering settings");
-  return project.replace(
-    "[rendering]",
-    '[rendering]\n\nquality/driver/driver_name="GLES3"\nvram_compression/import_etc=true\nvram_compression/import_etc2=true\nvram_compression/import_s3tc=true',
-  );
+  const marker = "[rendering]";
+  const start = source.indexOf(marker);
+  if (start < 0) throw new Error("Missing rendering settings");
+  const remaining = source.slice(start + marker.length);
+  const next = remaining.search(/\r?\n\[/);
+  const body = next < 0 ? remaining : remaining.slice(0, next);
+  const rest = next < 0 ? "" : remaining.slice(next);
+  // This is a 2D game. Default GLES3 shadows, reflection atlases and the
+  // unused ProceduralSky otherwise reserve large 3D textures on web/mobile.
+  // Keep sampling enabled for the game's SCREEN_TEXTURE effects.
+  const settings = {
+    "quality/driver/driver_name": '"GLES3"',
+    "quality/intended_usage/framebuffer_allocation": "0",
+    "quality/depth/hdr": "false",
+    "quality/directional_shadow/size": "128",
+    "quality/shadow_atlas/size": "128",
+    "quality/shadow_atlas/cubemap_size": "128",
+    "quality/reflections/atlas_size": "128",
+    "environment/default_environment": '""',
+    "vram_compression/import_etc": "true",
+    "vram_compression/import_etc2": "true",
+    "vram_compression/import_s3tc": "true",
+  };
+  const kept = body.split(/\r?\n/).filter(line => {
+    const key = line.split("=", 1)[0].trim().split(".", 1)[0];
+    return !Object.hasOwn(settings, key);
+  }).join("\n").trim();
+  return source.slice(0, start) + marker + "\n\n" +
+    Object.entries(settings).map(([key, value]) => `${key}=${value}`).join("\n") +
+    "\n" + kept + "\n" + rest;
 }
 
 // A dedicated temporary profile preserves every checked-in native/web profile.

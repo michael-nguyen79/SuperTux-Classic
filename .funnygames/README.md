@@ -15,6 +15,8 @@ The project lives in `SourceCode/`. The temporary title scene uses a plain Butto
 
 GLES2 was tested and rejected for this project because Godot 3.6.2 reported stale custom shader IDs during worldmap-to-level transitions. Keeping the original GLES3 renderer passed real movement/jump checks without engine errors. This release requires WebGL 2.
 
+The web-only project uses 2D framebuffer allocation with sampling, SDR and small unused 3D shadow/reflection atlases, and does not load the default ProceduralSky. This avoids allocating desktop-sized 3D textures for the 2D game while retaining `SCREEN_TEXTURE` shaders, GLES3 and GPU particles. Save identity and checked-in native settings are unchanged. A desktop WebKit allocation probe through first-level gameplay estimated a peak of 266 MiB before and 79 MiB after (explicit GL resources only; excludes driver/shader memory). Qualify on the affected iPhone before portal promotion.
+
 Temporary iPhone diagnosis: append `?diagnostics=1` to a candidate release URL to observe actual WebGL creation, shader work, texture/buffer uploads and context loss. Use **Copy WebGL report** to copy the local report. It does not read/write saves, change GL attributes, or send telemetry. Normal URLs do not install the observer. The first-vertex mitigation trial did not resolve the affected iPhone and has been removed. Do not promote a candidate until the device can play, reopen the game and then launch another WebGL game without context loss.
 
 ## Save compatibility

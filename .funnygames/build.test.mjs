@@ -81,6 +81,20 @@ test("web title starts with a plain button and retains the title handler", async
   assert.doesNotMatch(adapted, /WorldButton.tscn/);
 });
 
+test('2D web profile retains screen sampling without native 3D GPU allocations', async () => {
+  const { prepareProject } = await import(adapterUrl);
+  const source = '[application]\nconfig/name="SuperTux Classic"\n[rendering]\nquality/depth/hdr=true\nquality/shadow_atlas/size=4096\nquality/shadow_atlas/size.mobile=2048\nenvironment/default_environment="res://default_env.tres"\n';
+  const adapted = prepareProject(source);
+  const settings = Object.fromEntries(adapted.split('\n').filter(line => line.includes('=')).map(line => [line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]));
+  assert.equal(settings['quality/driver/driver_name'], '"GLES3"');
+  assert.equal(settings['quality/intended_usage/framebuffer_allocation'], '0', '2D with sampling keeps SCREEN_TEXTURE effects');
+  assert.equal(settings['quality/depth/hdr'], 'false');
+  for (const name of ['directional_shadow/size', 'shadow_atlas/size', 'shadow_atlas/cubemap_size', 'reflections/atlas_size']) assert.equal(settings[`quality/${name}`], '128');
+  assert.equal(settings['environment/default_environment'], '""', 'unused ProceduralSky must not allocate radiance maps');
+  assert.equal(settings['quality/shadow_atlas/size.mobile'], undefined, 'native feature overrides must not supersede the web budget');
+  assert.equal(settings['config/name'], '"SuperTux Classic"');
+});
+
 
 // A real child process deliberately exits zero after writing all expected files.
 // Godot 3 can do this for script errors, so process status/files alone are unsafe.
