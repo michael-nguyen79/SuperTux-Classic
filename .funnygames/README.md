@@ -15,6 +15,10 @@ The project lives in `SourceCode/`. The temporary title scene uses a plain Butto
 
 GLES2 was tested and rejected for this project because Godot 3.6.2 reported stale custom shader IDs during worldmap-to-level transitions. Keeping the original GLES3 renderer passed real movement/jump checks without engine errors. This release requires WebGL 2.
 
+The HTML adapter configures `WEBGL_provoking_vertex` on the game canvas before Godot receives its WebGL 2 context, when the GPU exposes the extension. Godot's flat `modulate_interp` has the same value at each vertex, so first-vertex shading preserves its appearance while avoiding last-vertex emulation. Browsers without the extension keep their default behavior. This follows the [WebGL extension guidance](https://registry.khronos.org/webgl/extensions/WEBGL_provoking_vertex/) and a [WebKit mitigation for cross-page context loss](https://bugs.webkit.org/show_bug.cgi?id=289601#c14). That older WebKit bug was fixed in iOS 18.5; it is supporting evidence for this mitigation, not proof of the cause on newer iOS versions.
+
+Real-device qualification for the iPhone Safari failure: force-close Safari, open this release directly, enter the first level, move/jump, pause/continue, then open ROTA and Stitchfall without restarting Safari. All must render without context loss. Desktop WebKit and Chromium checks do not replace this device check; promote the release into the portal only after it passes on the affected iPhone.
+
 ## Save compatibility
 
 Save schema remains version 1. Project name, custom user directory (`SuperTuxClassic`), and original save filenames remain unchanged: `savefiles/`, `options/options.dat`, and `options/ctrl.json`. Godot HTML5 persists `user://` in the origin-scoped IndexedDB database/mount `/userfs`; release URL prefixes do not enter the database name. The bucket-per-game origin is therefore significant: publishing a new release path on the same game origin preserves saves. Changing origin, clearing site data, or blocking IndexedDB creates a separate/temporary save context. No migration or renaming is performed.
