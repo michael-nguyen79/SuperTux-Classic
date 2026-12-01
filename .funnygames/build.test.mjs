@@ -80,3 +80,76 @@ test("web title starts with a plain button and retains the title handler", async
   assert.match(adapted, /method="_on_StartGame_pressed"/);
   assert.doesNotMatch(adapted, /WorldButton.tscn/);
 });
+
+
+// A real child process deliberately exits zero after writing all expected files.
+// Godot 3 can do this for script errors, so process status/files alone are unsafe.
+async function diagnosticFixture(t, diagnostic, warmupOnly = false) {
+  const { cp, mkdir, mkdtemp, rm, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  const directory = await mkdtemp(path.join(tmpdir(), 'fg-godot-diagnostic-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const repo = path.join(directory, 'repo');
+  await mkdir(repo);
+  await cp(fileURLToPath(new URL('./', import.meta.url)), path.join(repo, '.funnygames'), { recursive: true });
+  const id = 'supertux-classic';
+  const files = {
+    'project.godot': 'config_version=4\n[rendering]\n',
+    'SourceCode/project.godot': 'config_version=4\n[rendering]\n',
+    'src/shader/inset_shadow.gdshader': 'shader_type canvas_item;\n',
+    'src/shader/radial_blur_guy.gdshader': 'shader_type canvas_item;\n',
+    'src/autoload/Shared.gd': 'extends Node\nfunc store_page():\n\tpass\n',
+    'src/menu/MenuTitle.tscn': 'original credits\n',
+    'src/menu/StartMenu.tscn': 'original credits\n',
+    'SourceCode/scenes/menus/TitleScreen.tscn': '[gd_scene format=2]\n',
+    'SourceCode/scenes/menus/CreditsText.tscn': 'original credits\n',
+    'addons/steam_api/LICENSE': 'original addon license\n',
+    'LICENSE': 'original project license\n',
+    'UNLICENSE': 'original project license\n',
+    'README.md': 'original project readme\n',
+    'readme.md': 'original project readme\n',
+    'Media/README.md': 'original asset notices\n',
+    'PRIVACYPOLICY.md': 'original privacy policy\n',
+  };
+  for (const [name, text] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(repo, name)), { recursive: true });
+    await writeFile(path.join(repo, name), text);
+  }
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  execFileSync('git', ['add', '.'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'fixture'], { cwd: repo });
+  execFileSync('git', ['remote', 'add', 'origin', `https://github.com/michael-nguyen79/${id}`], { cwd: repo });
+  const engine = path.join(directory, 'godot-fixture');
+  await writeFile(engine, `#!/usr/bin/env node\nconst fs=require('node:fs'),path=require('node:path');\nconst args=process.argv.slice(2);\nif(args.includes('--version')){console.log('3.6.2.stable.official.3cd3caab6');process.exit(0)}\nconst warmup=args.includes('--export-pack');\nfs.appendFileSync(${JSON.stringify(path.join(directory, 'phases.txt'))},warmup?'warmup\\n':'final\\n');\nconst target=args.at(-1);\nfs.mkdirSync(path.dirname(target),{recursive:true});\nif(warmup)fs.writeFileSync(target,'GDPC warmup');else for(const name of ['index.html','index.js','index.wasm','index.pck','index.audio.worklet.js','index.icon.png','index.apple-touch-icon.png','index.png'])fs.writeFileSync(path.join(path.dirname(target),name),name.endsWith('.html')?'<html><head></head><body><canvas></canvas></body></html>':'fixture');\nif(warmup || !${JSON.stringify(warmupOnly)})process.stderr.write(${JSON.stringify(diagnostic)});\nprocess.exit(0);\n`, { mode: 0o755 });
+  const result = spawnSync(process.execPath, [path.join(repo, '.funnygames/build.mjs')], {
+    cwd: repo,
+    env: { ...process.env, GODOT_BIN: engine, GAME_RELEASE_ID: undefined, GAME_BASE_PATH: undefined },
+    encoding: 'utf8',
+  });
+  return { result, repo, phases: await readFile(path.join(directory, 'phases.txt'), 'utf8') };
+}
+
+for (const diagnostic of [
+  '\u001b[1;35mSCRIPT ERROR:\u001b[0;95m Parse Error: Unexpected token: Identifier:invalid\n   at: GDScript::reload (res://broken.gd:1)\u001b[0m\n',
+  '\u001b[1;31mERROR:\u001b[0;91m Failed to load script res://broken.gd\u001b[0m\n',
+  'ParseError: invalid script resource\n',
+]) test(`rejects zero-exit final export diagnostics: ${diagnostic.replace(/\x1b\[[0-9;]*m/g, '').split(':')[0]}`, async t => {
+  const { result, repo, phases } = await diagnosticFixture(t, diagnostic);
+  assert.notEqual(result.status, 0, 'accepted script errors because Godot exited zero and emitted expected runtime files');
+  assert.match(result.stderr, /Godot final export.*diagnostic/s);
+  assert.doesNotMatch(result.stderr, /\x1b\[/, 'reported diagnostics must be readable without ANSI control codes');
+  assert.equal(phases, 'warmup\nfinal\n', 'an unpublished import warmup must not accept a broken final export');
+  assert.equal(await access(new URL(`file://${repo}/dist`)).then(() => true, () => false), false, 'failed export exposed partial dist output');
+});
+
+test('cold import diagnostics are confined to an unpublished warmup before a clean final export', async t => {
+  const diagnostic = '\u001b[1;31mERROR:\u001b[0;91m Unable to open res://.import/cold-texture.stex\u001b[0m\n';
+  const { result, repo, phases } = await diagnosticFixture(t, diagnostic, true);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(phases, 'warmup\nfinal\n');
+  assert.equal(await access(new URL(`file://${repo}/dist/index.html`)).then(() => true, () => false), true);
+  assert.equal(await access(new URL(`file://${repo}/dist/import-warmup.pck`)).then(() => true, () => false), false);
+});
