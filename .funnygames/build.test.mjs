@@ -153,3 +153,18 @@ test('cold import diagnostics are confined to an unpublished warmup before a cle
   assert.equal(await access(new URL(`file://${repo}/dist/index.html`)).then(() => true, () => false), true);
   assert.equal(await access(new URL(`file://${repo}/dist/import-warmup.pck`)).then(() => true, () => false), false);
 });
+
+test('allows known linux_headless RasterizerDummy diagnostics while still rejecting real errors', async t => {
+  const benign =
+    'ERROR: VisualServer attempted to free a NULL RID.\n' +
+    'ERROR: Expected Image data size of 96x96x4 (without mipmaps) = 36864 bytes, got 49144 bytes instead.\n';
+  const passRun = await diagnosticFixture(t, benign);
+  assert.equal(passRun.result.status, 0, passRun.result.stderr);
+  assert.equal(await access(new URL(`file://${passRun.repo}/dist/index.html`)).then(() => true, () => false), true);
+
+  const mixed = `${benign}SCRIPT ERROR: Parse Error: Unexpected token\n`;
+  const failRun = await diagnosticFixture(t, mixed);
+  assert.notEqual(failRun.result.status, 0);
+  assert.match(failRun.result.stderr, /SCRIPT ERROR/);
+  assert.equal(await access(new URL(`file://${failRun.repo}/dist`)).then(() => true, () => false), false);
+});
