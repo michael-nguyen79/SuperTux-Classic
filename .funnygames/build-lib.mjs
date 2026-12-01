@@ -1,5 +1,3 @@
-import { installWebGLDiagnostics } from './webgl-diagnostics.mjs';
-
 export function releaseContext(env) {
   const releaseId = env.GAME_RELEASE_ID;
   const basePath = env.GAME_BASE_PATH;
@@ -81,10 +79,7 @@ progressive_web_app/enabled=false
 export function adaptHtml(html, { basePath }) {
   if (!html.includes("<head>") || !html.includes("</body>") || !html.includes("</canvas>"))
     throw new Error("Unexpected Godot HTML shell");
-  return html.replace("<head>", `<head>\n<base href="${basePath}">`).replace(
-    '</canvas>',
-    `</canvas>\n<script>(${installWebGLDiagnostics.toString()})();</script>`,
-  );
+  return html.replace("<head>", `<head>\n<base href="${basePath}">`);
 }
 
 // The title overrides WorldButton's script with null, leaving its two inherited
