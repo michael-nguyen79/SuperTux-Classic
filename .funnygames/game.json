@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "supertux-classic",
+  "outputDir": "dist",
+  "entrypoint": "index.html",
+  "saveSchemaVersion": 1
+}
